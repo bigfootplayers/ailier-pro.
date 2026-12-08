@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Ailier Pro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f2a1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ailier Pro">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0f2a1a;color:#fff;text-align:center}
+h1{margin:10px 0 2px;font-size:22px}h2{font-size:18px;margin:12px 0 6px}#info{font-size:14px;opacity:.85;margin:4px 8px}
+#msg{min-height:44px;font-size:16px;font-weight:600;margin:6px 10px}
+canvas{width:96vw;max-width:760px;background:#2e7d32;border:3px solid #fff;border-radius:8px;touch-action:none}
+button{font-size:16px;padding:10px 16px;margin:5px;border:0;border-radius:10px;background:#ffc107;color:#222;font-weight:700}
+button:disabled{opacity:.4}#bar{font-size:15px}
+.tabs button{background:#33543f;color:#fff}.tabs button.on{background:#ffc107;color:#222}
+.card{background:#1b4a2c;border-radius:12px;max-width:760px;margin:8px auto;padding:12px;text-align:left}
+label{display:block;margin:8px 0 3px;font-size:14px}
+input,textarea,select{width:100%;font-size:16px;padding:8px;border-radius:8px;border:0}
+.stars span{font-size:30px;cursor:pointer;opacity:.35;padding:0 3px}.stars span.on{opacity:1}
+.row{display:flex;gap:8px}.row>div{flex:1}
+.entry{border-top:1px solid #4c7a5c;padding:8px 0;font-size:14px}
+#chart{background:#fff;border:0;width:100%}
+.hide{display:none}
+#goal{border:2px solid #ffc107}
+.prog{background:#0f2a1a;border-radius:8px;height:16px;overflow:hidden;margin:8px 0}
+.prog div{background:#ffc107;height:100%;width:0;transition:width .4s}
+.task{font-size:15px;margin:5px 0;display:flex;align-items:center;gap:8px}
+.task input{width:22px;height:22px;flex:none}
+.done{opacity:.6;text-decoration:line-through}
+#banner{border:3px solid #ff5252;background:#4a1b1b}
+#banner.eve{border-color:#ffc107;background:#4a3b12}
+#banner.after{border-color:#00e676;background:#124a2a}
+.small{font-size:12px;padding:4px 10px;background:#33543f;color:#fff}
+</style></head><body>
+<h1>⚽ AILIER PRO</h1>
+<div class="card hide" id="banner"></div>
+<div class="card" id="goal"></div>
+<div class="tabs"><button id="t1" class="on">🎯 Radar</button><button id="t2">📓 Carnet de match</button><button id="t3">⏰ Match</button></div>
+
+<div id="radar">
+<div id="bar"></div><div id="msg">Appuie sur Jouer.</div>
+<canvas id="c" width="800" height="512"></canvas>
+<div><button id="go">Jouer</button><button id="undo" disabled>Annuler</button><button id="ok" disabled>Valider</button></div>
+<div id="info">Retiens les adversaires (rouge), place-les de mémoire, puis choisis où l'ailier (bleu) doit se démarquer pour recevoir la passe du porteur (blanc).</div>
+</div>
+
+<div id="carnet" class="hide">
+<div class="card">
+<h2>Nouveau match</h2>
+<div class="row"><div><label>Date</label><input type="date" id="fd"></div><div><label>Adversaire</label><input id="fa" placeholder="ex : FC Nantes B"></div></div>
+<div class="row"><div><label>Score (nous - eux)</label><input id="fs" placeholder="ex : 3-1"></div><div><label>Minutes jouées</label><input type="number" id="fm" min="0" max="90" value="30"></div></div>
+<div class="row"><div><label>Tirs</label><input type="number" id="ft" min="0" value="0"></div><div><label>Passes décisives</label><input type="number" id="fp" min="0" value="0"></div><div><label>Buts</label><input type="number" id="fb" min="0" value="0"></div></div>
+<label>👀 J'ai levé la tête avant de recevoir</label><div class="stars" data-k="tete"></div>
+<label>🏃 Je me suis démarqué / bien placé</label><div class="stars" data-k="demarq"></div>
+<label>🧠 J'ai fait les bons choix (passe, dribble, frappe)</label><div class="stars" data-k="choix"></div>
+<label>Ce que j'ai bien fait</label><textarea id="fbien" rows="2"></textarea>
+<label>Mon objectif pour le prochain match</label><textarea id="fobj" rows="2"></textarea>
+<button id="save">Enregistrer le match</button>
+</div>
+<div class="card"><h2>Ma progression</h2><canvas id="chart" width="700" height="260"></canvas><div id="stats"></div><div id="tip" style="font-weight:700;margin-top:8px"></div></div>
+<div class="card"><h2>Historique</h2><div id="hist"></div><button id="csv">Exporter (CSV)</button></div>
+</div>
+
+<div id="matchset" class="hide">
+<div class="card">
+<h2>⏰ Rappel jour de match</h2>
+<p style="font-size:14px;margin:4px 0">Choisis le jour et l'heure habituels du match. L'application affichera un rappel la veille et le jour J, avec la routine d'avant-match et l'objectif de la semaine.</p>
+<div class="row"><div><label>Jour du match</label><select id="mday"><option value="1">Lundi</option><option value="2">Mardi</option><option value="3">Mercredi</option><option value="4">Jeudi</option><option value="5">Vendredi</option><option value="6" selected>Samedi</option><option value="0">Dimanche</option></select></div>
+<div><label>Heure du coup d'envoi</label><input type="time" id="mtime" value="12:00"></div></div>
+<button id="msave">Enregistrer</button>
+<button id="mics">📅 Ajouter à mon agenda (.ics)</button>
+<button id="mnotif">🔔 Activer les notifications</button>
+<div id="mstatus" style="font-size:14px;margin-top:6px"></div>
+<p style="font-size:12px;opacity:.75">Le fichier agenda crée un événement chaque semaine avec une alarme la veille et 2 h avant : c'est le rappel le plus fiable car il fonctionne même application fermée. Les notifications du navigateur ne s'affichent que lorsque l'application est ouverte.</p>
+</div>
+</div>
+
+<script>
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+const $=id=>document.getElementById(id);
+['1','2','3'].forEach(n=>$('t'+n).onclick=()=>tab(+n));
+function tab(n){$('radar').classList.toggle('hide',n!==1);$('carnet').classList.toggle('hide',n!==2);$('matchset').classList.toggle('hide',n!==3);
+ [1,2,3].forEach(i=>$('t'+i).classList.toggle('on',n===i));if(n===2)renderCarnet();if(n===3)loadMatchForm()}
+const ymd=dt=>`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+const DAYS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+
+const getM=()=>JSON.parse(localStorage.getItem('matchDay')||'null');
+function loadMatchForm(){const m=getM();if(m){$('mday').value=m.day;$('mtime').value=m.time}
+ $('mstatus').textContent=m?`Match programmé : ${DAYS[m.day]} à ${m.time}.`:'Aucun jour de match enregistré (réglage par défaut : samedi 12:00).'}
+$('msave').onclick=()=>{localStorage.setItem('matchDay',JSON.stringify({day:+$('mday').value,time:$('mtime').value||'12:00'}));loadMatchForm();renderBanner()};
+$('mics').onclick=()=>{
+ const day=+$('mday').value,time=($('mtime').value||'12:00').split(':');
+ if(!getM())$('msave').click();
+ const n=new Date();const diff=(day-n.getDay()+7)%7;const s=new Date(n.getFullYear(),n.getMonth(),n.getDate()+diff,+time[0],+time[1]);
+ const e=new Date(s.getTime()+90*60000);
+ const f=x=>`${x.getFullYear()}${String(x.getMonth()+1).padStart(2,'0')}${String(x.getDate()).padStart(2,'0')}T${String(x.getHours()).padStart(2,'0')}${String(x.getMinutes()).padStart(2,'0')}00`;
+ const by=['SU','MO','TU','WE','TH','FR','SA'][day];
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ailier Pro//FR','BEGIN:VEVENT','UID:ailier-pro-match@local',`DTSTAMP:${f(n)}`,`DTSTART:${f(s)}`,`DTEND:${f(e)}`,`RRULE:FREQ=WEEKLY;BYDAY=${by}`,
+  'SUMMARY:⚽ Match - objectif : lever la tête et se démarquer','DESCRIPTION:Routine : scanner avant chaque réception\\, rester large\\, décider avant de recevoir. Après le match : remplir le carnet.',
+  'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Match demain !','END:VALARM',
+  'BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:Match dans 2 heures : routine avant-match','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));l.download='match.ics';l.click()};
+$('mnotif').onclick=()=>{if(!('Notification' in window)){alert('Notifications non supportées sur ce navigateur.');return}
+ Notification.requestPermission().then(p=>{$('mstatus').textContent=p==='granted'?"Notifications activées (affichées quand l'application est ouverte).":'Notifications refusées.'})};
+const PRE=["👀 Scanner par-dessus l'épaule avant CHAQUE réception",'↔️ Rester large : ouvrir un angle de passe, loin des adversaires','🧠 Décider avant de recevoir : passe, dribble ou frappe','💧 Eau, chaussures, protège-tibias prêts'];
+function renderBanner(){
+ const b=$('banner'),m=getM()||{day:6,time:'12:00'};
+ const now=new Date(),diff=(m.day-now.getDay()+7)%7,today=ymd(now);
+ b.className='card';
+ if(diff===1){b.classList.add('eve');
+  b.innerHTML=`<h2>📅 Match demain (${DAYS[m.day]} ${m.time})</h2><div style="font-size:14px">Prépare le sac ce soir et couche-toi tôt. Objectif de la semaine : <b>${esc((getObj()||{}).label||'à choisir')}</b>.</div>`;return}
+ if(diff!==0){b.classList.add('hide');return}
+ const [hh,mm]=m.time.split(':');const ko=new Date(now.getFullYear(),now.getMonth(),now.getDate(),+hh,+mm);
+ const played=load().some(e=>e.date===today);
+ if(now.getTime()>ko.getTime()+2*3600*1000||played){b.classList.add('after');
+  b.innerHTML=played?`<h2>✅ Match enregistré</h2><div style="font-size:14px">Bravo ! Regarde ta progression dans le Carnet.</div>`:`<h2>📓 Match terminé ?</h2><div style="font-size:14px">Remplis le carnet tant que tu t'en souviens.</div><button onclick="tab(2)">Ouvrir le carnet</button>`;return}
+ const key='pre_'+today;const st=JSON.parse(localStorage.getItem(key)||'[]');
+ b.innerHTML=`<h2>⚽ C'est jour de match ! (${m.time})</h2><div style="font-size:14px;margin-bottom:6px">🎯 Objectif : <b>${esc((getObj()||{label:'à choisir'}).label)}</b></div>
+ ${PRE.map((t,i)=>`<div class="task ${st[i]?'done':''}"><input type="checkbox" ${st[i]?'checked':''} onchange="togPre(${i})"><span>${t}</span></div>`).join('')}
+ <div style="font-size:12px;opacity:.8;margin-top:6px">Après le match : remplis le Carnet. Une seule chose à améliorer, pas dix.</div>`;
+ if('Notification' in window&&Notification.permission==='granted'&&!localStorage.getItem('notif_'+today)){
+  localStorage.setItem('notif_'+today,'1');new Notification('⚽ Jour de match !',{body:'Objectif : '+((getObj()||{}).label||'lever la tête et se démarquer')})}}
+function togPre(i){const key='pre_'+ymd(new Date());const st=JSON.parse(localStorage.getItem(key)||'[]');st[i]=!st[i];localStorage.setItem(key,JSON.stringify(st));renderBanner()}
+
+const OBJ={
+ tete:{label:'Lever la tête avant de recevoir',crit:'tete',tip:"Regarde par-dessus l'épaule avant chaque réception."},
+ demarq:{label:'Me démarquer et me placer large',crit:'demarq',tip:"Reste large, ouvre un angle de passe loin des adversaires."},
+ choix:{label:'Faire les bons choix (passe, dribble, frappe)',crit:'choix',tip:"Décide avant de recevoir : rapide plutôt que parfait."},
+ libre:{label:'',crit:null,tip:''}
+};
+const SESS=['Séance maison 1','Séance maison 2','Séance maison 3'];
+function weekKey(dt=new Date()){const x=new Date(dt);x.setHours(12,0,0,0);const day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);return ymd(x)}
+const getObj=()=>JSON.parse(localStorage.getItem('objectif')||'null');
+const setObj=o=>localStorage.setItem('objectif',JSON.stringify(o));
+const radarLog=()=>JSON.parse(localStorage.getItem('radarLog')||'[]');
+function suggest(){const a=load().slice(-3);if(!a.length)return 'demarq';
+ return ['tete','demarq','choix'].map(k=>[k,avg(a,k)]).sort((x,y)=>x[1]-y[1])[0][0]}
+function renderGoal(){
+ const wk=weekKey();let o=getObj();
+ if(o&&o.week!==wk){const h=JSON.parse(localStorage.getItem('objHist')||'[]');const pr=progress(o);h.push({week:o.week,label:o.label,done:pr.done,total:pr.total});localStorage.setItem('objHist',JSON.stringify(h.slice(-12)));o=null;localStorage.removeItem('objectif')}
+ const box=$('goal');
+ if(!o){
+  const s=suggest();
+  box.innerHTML=`<h2>🏆 Objectif de la semaine</h2><p style="font-size:14px;margin:4px 0">Choisis UN seul objectif pour cette semaine. Suggestion d'après ton carnet : <b>${OBJ[s].label}</b>.</p>
+  <select id="osel"><option value="tete">${OBJ.tete.label}</option><option value="demarq">${OBJ.demarq.label}</option><option value="choix">${OBJ.choix.label}</option><option value="libre">Autre (je l'écris)</option></select>
+  <input id="olib" class="hide" placeholder="Mon objectif perso" style="margin-top:6px"><button id="ostart">Commencer la semaine</button>`;
+  $('osel').value=s;
+  $('osel').onchange=()=>$('olib').classList.toggle('hide',$('osel').value!=='libre');
+  $('ostart').onclick=()=>{const k=$('osel').value;const label=k==='libre'?($('olib').value||'Mon objectif'):OBJ[k].label;
+   setObj({week:wk,key:k,label,sess:[false,false,false]});renderGoal();renderBanner()};
+  return}
+ const p=progress(o);const pct=Math.round(p.done/p.total*100);
+ const hist=JSON.parse(localStorage.getItem('objHist')||'[]');
+ const streak=hist.filter(h=>h.done>=h.total).length;
+ box.innerHTML=`<h2>🏆 Objectif de la semaine</h2><div style="font-size:17px;font-weight:700">${esc(o.label)}</div>
+ ${OBJ[o.key].tip?`<div style="font-size:13px;opacity:.85">💡 ${OBJ[o.key].tip}</div>`:''}
+ <div class="prog"><div style="width:${pct}%"></div></div><div style="font-size:14px">${p.done}/${p.total} étapes • ${pct}%</div>
+ ${p.tasks.map(t=>`<div class="task ${t.ok?'done':''}">${t.manual!==undefined?`<input type="checkbox" ${t.ok?'checked':''} onchange="togSess(${t.manual})">`:`<span>${t.ok?'✅':'⬜'}</span>`}<span>${t.txt}</span></div>`).join('')}
+ ${p.done>=p.total?'<div style="font-weight:700;color:#ffeb3b;margin-top:6px">🎉 Objectif réussi ! Bravo champion. Nouveau défi lundi.</div>':''}
+ <div style="font-size:12px;opacity:.7;margin-top:6px">Semaine du ${wk} • Objectifs réussis : ${streak}</div>
+ <button class="small" onclick="resetObj()">Changer d'objectif</button>`}
+function progress(o){
+ const wk=o.week;const inWeek=d=>d&&weekKey(new Date(d+'T12:00:00'))===wk;
+ const games=radarLog().filter(inWeek).length;
+ const crit=OBJ[o.key].crit;
+ const mt=load().filter(e=>inWeek(e.date)&&(crit?e[crit]>=4:(e.tete+e.demarq+e.choix)/3>=4)).length;
+ const tasks=[...SESS.map((t,i)=>({txt:t+' (20 min)',ok:o.sess[i],manual:i})),
+  {txt:`Jouer 2 parties de Radar (${Math.min(games,2)}/2)`,ok:games>=2},
+  {txt:crit?`Match : noter ≥ 4/5 sur « ${OBJ[o.key].label} »`:'Match : note moyenne ≥ 4/5',ok:mt>=1}];
+ return{tasks,done:tasks.filter(t=>t.ok).length,total:tasks.length}}
+function togSess(i){const o=getObj();o.sess[i]=!o.sess[i];setObj(o);renderGoal()}
+function resetObj(){if(confirm("Changer d'objectif ? La progression de cette semaine sera perdue.")){localStorage.removeItem('objectif');renderGoal();renderBanner()}}
+
+const W=100,H=64,cv=$('c'),ctx=cv.getContext('2d');
+const sx=x=>x/W*cv.width, sy=y=>y/H*cv.height;
+const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);const R=()=>Math.random();
+let S={round:0,total:20,level:1,score:0,phase:'idle',opp:[],carrier:null,winger:null,guess:[],spot:null,best:null,best_q:0,reveal:false};
+let record=+localStorage.getItem('radarRecord')||0;
+function bar(){$('bar').textContent=`Manche ${S.round}/${S.total} • Niveau ${S.level} • Points ${S.score} • Record ${record}`}
+function segDist(p,a,b){const l=(b.x-a.x)**2+(b.y-a.y)**2;let t=l?((p.x-a.x)*(b.x-a.x)+(p.y-a.y)*(b.y-a.y))/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-(a.x+t*(b.x-a.x)),p.y-(a.y+t*(b.y-a.y)))}
+function quality(p){
+ const dOpp=Math.min(...S.opp.map(o=>d(o,p)));
+ const lane=Math.min(...S.opp.map(o=>segDist(o,S.carrier,p)));
+ const wide=Math.min(p.y,H-p.y)<=14?1:0.7;
+ const dist=d(p,S.carrier);const range=(dist>=12&&dist<=45)?1:0.5;
+ return Math.min(dOpp,lane*1.6)*wide*range}
+function newRound(){
+ S.round++;S.guess=[];S.spot=null;S.reveal=false;
+ const n=Math.min(2+S.level,6);
+ S.carrier={x:30+R()*25,y:14+R()*36};
+ const side=R()<.5?4:H-4;S.winger={x:75,y:side};
+ S.opp=[];let tries=0;
+ while(S.opp.length<n&&tries++<500){const o={x:25+R()*65,y:5+R()*54};
+  if(d(o,S.carrier)>10&&d(o,S.winger)>8&&S.opp.every(q=>d(q,o)>11))S.opp.push(o)}
+ S.best=null;S.best_q=0;
+ for(let x=45;x<=96;x+=2)for(let y=3;y<=H-3;y+=2){const p={x,y};
+  if(S.opp.some(o=>d(o,p)<4))continue;const q=quality(p);if(q>S.best_q){S.best_q=q;S.best=p}}
+ S.phase='memo';bar();
+ const t=Math.max(1200,3500-S.level*300);const end=Date.now()+t;
+ $('ok').disabled=true;$('undo').disabled=true;
+ const tick=()=>{const left=end-Date.now();
+  if(left>0){$('msg').textContent=`Mémorise ! ${Math.ceil(left/1000)}s – ${n} adversaires`;draw();requestAnimationFrame(tick)}
+  else{S.phase='recall';$('msg').textContent=`Touche l'écran : replace les ${n} adversaires (0/${n})`;$('undo').disabled=false;draw()}};
+ tick()}
+function drawPlayer(p,col,txt){ctx.beginPath();ctx.arc(sx(p.x),sy(p.y),14,0,7);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+ if(txt){ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(txt,sx(p.x),sy(p.y)+4)}}
+function draw(){
+ ctx.clearRect(0,0,cv.width,cv.height);
+ ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=2;
+ ctx.strokeRect(sx(1),sy(1),sx(98),sy(62));
+ ctx.beginPath();ctx.moveTo(sx(50),sy(1));ctx.lineTo(sx(50),sy(63));ctx.stroke();
+ ctx.strokeRect(sx(84),sy(16),sx(15),sy(32));
+ if(S.phase==='idle')return;
+ if(S.phase==='memo'||S.reveal)S.opp.forEach(o=>drawPlayer(o,'#d32f2f'));
+ S.guess.forEach((g,i)=>drawPlayer(g,'rgba(255,152,0,.9)',i+1));
+ drawPlayer(S.carrier,'#eeeeee');ctx.fillStyle='#000';ctx.font='16px sans-serif';ctx.textAlign='center';ctx.fillText('⚽',sx(S.carrier.x),sy(S.carrier.y)+5);
+ drawPlayer(S.winger,'#1565c0','10');
+ if(S.phase==='place'||S.phase==='done'){
+  if(S.spot){ctx.setLineDash([6,6]);ctx.strokeStyle='#ffeb3b';ctx.beginPath();ctx.moveTo(sx(S.carrier.x),sy(S.carrier.y));ctx.lineTo(sx(S.spot.x),sy(S.spot.y));ctx.stroke();ctx.setLineDash([]);
+   ctx.beginPath();ctx.arc(sx(S.spot.x),sy(S.spot.y),12,0,7);ctx.strokeStyle='#ffeb3b';ctx.lineWidth=4;ctx.stroke()}}
+ if(S.phase==='done'&&S.best){ctx.beginPath();ctx.arc(sx(S.best.x),sy(S.best.y),14,0,7);ctx.strokeStyle='#00e676';ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle='#00e676';ctx.font='bold 13px sans-serif';ctx.fillText('idéal',sx(S.best.x),sy(S.best.y)-18)}}
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+cv.addEventListener('pointerdown',e=>{const p=pos(e);
+ if(S.phase==='recall'&&S.guess.length<S.opp.length){S.guess.push(p);
+  $('msg').textContent=`Replace les adversaires (${S.guess.length}/${S.opp.length})`;
+  $('ok').disabled=S.guess.length<S.opp.length;draw()}
+ else if(S.phase==='place'){S.spot=p;$('ok').disabled=false;draw()}});
+$('undo').onclick=()=>{if(S.phase==='recall'){S.guess.pop();$('ok').disabled=true;draw()}else if(S.phase==='place'){S.spot=null;$('ok').disabled=true;draw()}};
+$('go').onclick=()=>{S.round=0;S.score=0;S.level=1;newRound();$('go').disabled=true};
+$('ok').onclick=()=>{
+ if(S.phase==='recall'){
+  const left=[...S.guess];let acc=0;
+  S.opp.forEach(o=>{let bi=0,bd=1e9;left.forEach((g,i)=>{const dd=d(o,g);if(dd<bd){bd=dd;bi=i}});left.splice(bi,1);acc+=Math.max(0,1-bd/20)});
+  const pts=Math.round(acc/S.opp.length*10);S.score+=pts;S.reveal=true;S.phase='place';
+  $('msg').textContent=`Mémoire : +${pts}/10. Les rouges sont révélés. Touche où l'ailier doit se placer pour recevoir.`;
+  S.guess=[];$('ok').disabled=true;$('undo').disabled=false;bar();draw();
+ }else if(S.phase==='place'){
+  const ratio=Math.min(1,quality(S.spot)/S.best_q);const pts=Math.round(ratio*10);S.score+=pts;S.phase='done';
+  const tip=ratio>.8?'Excellent : espace libre et ligne de passe dégagée !':ratio>.5?'Pas mal. Cherche un angle de passe plus propre, loin des adversaires.':"Trop proche d'un adversaire ou ligne de passe coupée. Reste large et décale-toi.";
+  $('msg').textContent=`Placement : +${pts}/10. ${tip}`;
+  $('ok').disabled=true;$('undo').disabled=true;bar();draw();
+  setTimeout(()=>{
+   if(S.round>=S.total){if(S.score>record){record=S.score;localStorage.setItem('radarRecord',record)}
+    const lg=radarLog();lg.push(ymd(new Date()));localStorage.setItem('radarLog',JSON.stringify(lg.slice(-200)));
+    $('msg').textContent=`Terminé ! Score : ${S.score}/${S.total*20}. Record : ${record}.`;$('go').disabled=false;$('go').textContent='Rejouer';S.phase='idle';bar();renderGoal()}
+   else{if(S.round%3===0)S.level++;newRound()}},3500)}};
+bar();draw();
+
+const KEYS=[['tete','👀 Tête levée','#1565c0'],['demarq','🏃 Démarquage','#e65100'],['choix','🧠 Bons choix','#2e7d32']];
+const rate={tete:0,demarq:0,choix:0};
+document.querySelectorAll('.stars').forEach(box=>{const k=box.dataset.k;
+ for(let i=1;i<=5;i++){const s=document.createElement('span');s.textContent='★';s.onclick=()=>{rate[k]=i;paint(box,i)};box.appendChild(s)}});
+function paint(box,v){[...box.children].forEach((s,i)=>s.classList.toggle('on',i<v))}
+$('fd').value=ymd(new Date());
+const load=()=>JSON.parse(localStorage.getItem('carnet')||'[]');
+const store=a=>localStorage.setItem('carnet',JSON.stringify(a));
+$('save').onclick=()=>{
+ if(!rate.tete||!rate.demarq||!rate.choix){alert('Note les 3 critères de 1 à 5 étoiles.');return}
+ const a=load();
+ a.push({date:$('fd').value,adv:$('fa').value||'?',score:$('fs').value,min:+$('fm').value,tirs:+$('ft').value,pd:+$('fp').value,buts:+$('fb').value,
+  tete:rate.tete,demarq:rate.demarq,choix:rate.choix,bien:$('fbien').value,obj:$('fobj').value});
+ a.sort((x,y)=>x.date.localeCompare(y.date));store(a);
+ rate.tete=rate.demarq=rate.choix=0;document.querySelectorAll('.stars').forEach(b=>paint(b,0));
+ ['fa','fs','fbien','fobj'].forEach(i=>$(i).value='');$('ft').value=$('fp').value=$('fb').value=0;
+ renderCarnet();renderGoal();renderBanner();window.scrollTo(0,document.body.scrollHeight)};
+function avg(a,k){return a.length?a.reduce((s,e)=>s+e[k],0)/a.length:0}
+function renderCarnet(){
+ const a=load();const c=$('chart'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+ const L=40,B=c.height-30,T=15,Rr=c.width-15;
+ g.strokeStyle='#ccc';g.fillStyle='#555';g.font='12px sans-serif';g.textAlign='right';
+ for(let v=1;v<=5;v++){const y=B-(v-1)/4*(B-T);g.beginPath();g.moveTo(L,y);g.lineTo(Rr,y);g.stroke();g.fillText(v,L-6,y+4)}
+ if(!a.length){g.textAlign='center';g.fillText('Enregistre un match pour voir la courbe',c.width/2,c.height/2)}
+ else{
+  const X=i=>a.length===1?(L+Rr)/2:L+i/(a.length-1)*(Rr-L), Y=v=>B-(v-1)/4*(B-T);
+  KEYS.forEach(([k,n,col])=>{g.strokeStyle=col;g.fillStyle=col;g.lineWidth=3;g.beginPath();
+   a.forEach((e,i)=>{i?g.lineTo(X(i),Y(e[k])):g.moveTo(X(i),Y(e[k]))});g.stroke();
+   a.forEach((e,i)=>{g.beginPath();g.arc(X(i),Y(e[k]),4,0,7);g.fill()})});
+  g.fillStyle='#555';g.textAlign='center';a.forEach((e,i)=>{if(a.length<9||i%Math.ceil(a.length/8)===0)g.fillText(e.date.slice(5),X(i),c.height-10)});
+ }
+ $('stats').innerHTML=a.length?`<p>${KEYS.map(([k,n,col])=>`${n} : <b>${avg(a,k).toFixed(1)}</b>/5`).join(' &nbsp; ')}<br>${a.length} match(s) • ${a.reduce((s,e)=>s+e.buts,0)} but(s) • ${a.reduce((s,e)=>s+e.pd,0)} passe(s) décisive(s) • ${a.reduce((s,e)=>s+e.tirs,0)} tir(s)</p>`:'';
+ const last=a.slice(-3);
+ if(last.length){const w=KEYS.map(([k,n])=>[k,n,avg(last,k)]).sort((x,y)=>x[2]-y[2])[0];
+  $('tip').textContent=`🎯 Point à travailler (3 derniers matchs) : ${w[1]} (${w[2].toFixed(1)}/5). ${OBJ[w[0]].tip}`}else $('tip').textContent='';
+ $('hist').innerHTML=a.length?[...a].reverse().map((e,ri)=>{const i=a.length-1-ri;return `<div class="entry"><b>${e.date}</b> vs ${esc(e.adv)} ${e.score?'('+esc(e.score)+')':''} • ${e.min} min<br>👀 ${e.tete}/5 • 🏃 ${e.demarq}/5 • 🧠 ${e.choix}/5 • ${e.buts} but(s), ${e.pd} PD, ${e.tirs} tir(s)${e.bien?'<br>✅ '+esc(e.bien):''}${e.obj?'<br>🎯 '+esc(e.obj):''}<br><button onclick="delE(${i})" style="font-size:12px;padding:4px 10px;background:#b71c1c;color:#fff">Supprimer</button></div>`}).join(''):'<p>Aucun match enregistré.</p>'}
+function esc(s){return String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]))}
+function delE(i){if(confirm('Supprimer ce match ?')){const a=load();a.splice(i,1);store(a);renderCarnet();renderGoal();renderBanner()}}
+$('csv').onclick=()=>{const a=load();const h='date,adversaire,score,minutes,tirs,passes_decisives,buts,tete,demarquage,choix,bien,objectif';
+ const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
+ const t=[h,...a.map(e=>[e.date,e.adv,e.score,e.min,e.tirs,e.pd,e.buts,e.tete,e.demarq,e.choix,e.bien,e.obj].map(q).join(','))].join('\n');
+ const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));l.download='carnet_match.csv';l.click()};
+renderGoal();renderBanner();
+setInterval(renderBanner,60000);
+</script></body></html>
